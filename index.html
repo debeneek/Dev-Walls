@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Dev-Walls — hand-picked, ultra-high-resolution wallpapers for every screen." />
+  <title>Dev-Walls — Your screen deserves better.</title>
+  <link rel="preconnect" href="https://images.unsplash.com" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Dev-Walls home">
+      <span class="brand-mark"><i></i><i></i><i></i></span>
+      <span>Dev-Walls</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="active" href="#discover">Discover</a>
+      <a href="#categories">Categories</a>
+      <a href="#collections">Collections</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-button" id="themeButton" aria-label="Toggle theme" title="Toggle theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5-.04-1-.12-1.46A7 7 0 0 1 13.46 3.1 9 9 0 0 0 12 3Z"/></svg>
+      </button>
+      <button class="saved-button" id="savedButton" aria-label="Show saved wallpapers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/></svg>
+        <span>Saved</span><b id="savedCount">0</b>
+      </button>
+      <button class="menu-button" id="menuButton" aria-label="Open menu">☰</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="discover">
+      <div class="hero-glow"></div>
+      <div class="eyebrow"><span></span> Curated in ultra-high resolution</div>
+      <h1>Your screen deserves<br /><em>better.</em></h1>
+      <p>Exceptional wallpapers, hand-picked for people who care about every pixel.</p>
+      <form class="search" id="searchForm" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"/></svg>
+        <input id="searchInput" type="search" placeholder="Search mountains, minimal, space..." autocomplete="off" aria-label="Search wallpapers" />
+        <kbd>⌘ K</kbd>
+        <button type="submit">Search</button>
+      </form>
+      <div class="trending"><span>Trending</span><button data-query="Aurora">Aurora</button><button data-query="Japan">Japan</button><button data-query="AMOLED">AMOLED</button><button data-query="Mountains">Mountains</button></div>
+    </section>
+
+    <section class="category-strip" id="categories" aria-label="Wallpaper categories">
+      <button class="category active" data-category="All"><span>✦</span> All</button>
+      <button class="category" data-category="Nature">Nature</button>
+      <button class="category" data-category="Space">Space</button>
+      <button class="category" data-category="Minimal">Minimal</button>
+      <button class="category" data-category="Abstract">Abstract</button>
+      <button class="category" data-category="Architecture">Architecture</button>
+      <button class="category" data-category="Cars">Cars</button>
+      <button class="category" data-category="Anime">Anime</button>
+      <button class="category" data-category="Dark">Dark</button>
+    </section>
+
+    <section class="gallery-section" id="collections">
+      <div class="section-heading">
+        <div><span class="kicker">Freshly curated</span><h2>Featured walls</h2></div>
+        <div class="gallery-tools">
+          <div class="segmented" aria-label="Device filter">
+            <button class="active" data-device="All">All</button><button data-device="Desktop">Desktop</button><button data-device="Mobile">Mobile</button>
+          </div>
+          <label class="sort-label">Sort <select id="sortSelect"><option value="popular">Popular</option><option value="newest">Newest</option><option value="resolution">Resolution</option></select></label>
+        </div>
+      </div>
+      <div class="result-line"><span id="resultText">12 exceptional wallpapers</span><button id="clearFilters" hidden>Clear filters</button></div>
+      <div class="gallery" id="gallery" aria-live="polite"></div>
+      <div class="empty-state" id="emptyState" hidden><span>◌</span><h3>No walls found</h3><p>Try another keyword or clear your filters.</p><button id="emptyClear">Show everything</button></div>
+      <button class="load-more" id="loadMore"><span>Explore more walls</span> <i>↓</i></button>
+    </section>
+
+    <section class="quality-banner">
+      <div><span class="quality-icon">4K</span></div>
+      <div><h2>Only the sharp stuff.</h2><p>Every wallpaper is quality-checked, color-balanced, and available in multiple resolutions. No compression. No compromises.</p></div>
+      <div class="quality-stats"><span><b>4K+</b> minimum quality</span><span><b>100%</b> free downloads</span><span><b>Daily</b> new additions</span></div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand" href="#top"><span class="brand-mark"><i></i><i></i><i></i></span><span>Dev-Walls</span></a>
+    <p>Made for screens that refuse to be boring.</p>
+    <div><a href="#discover">Explore</a><a href="#categories">Categories</a><a href="https://unsplash.com/license" target="_blank" rel="noreferrer">Licensing</a></div>
+    <small>Images courtesy of Unsplash photographers.</small>
+  </footer>
+
+  <dialog id="wallpaperDialog">
+    <button class="dialog-close" id="dialogClose" aria-label="Close">×</button>
+    <div class="dialog-image-wrap"><img id="dialogImage" alt="" /></div>
+    <div class="dialog-info">
+      <span class="kicker" id="dialogCategory"></span><h2 id="dialogTitle"></h2>
+      <p id="dialogMeta"></p>
+      <label>Choose your resolution<select id="resolutionSelect"></select></label>
+      <div class="dialog-actions"><button class="download-primary" id="downloadButton">Download wallpaper <span>↓</span></button><button class="save-large" id="dialogSave">♡</button></div>
+      <p class="source-note">Free for personal and commercial use. Attribution appreciated.</p>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
