@@ -17,6 +17,7 @@ let searchDebounce = null;
 const saved = new Set(JSON.parse(localStorage.getItem('devwalls-saved') || '[]'));
 const $ = s => document.querySelector(s);
 const gallery = $('#gallery');
+const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
 
 function esc(s) {
   const d = document.createElement('div');
@@ -220,19 +221,20 @@ function render() {
       $('#emptyState').querySelector('h3').textContent = 'No walls found';
       $('#emptyState').querySelector('p').textContent = 'Try another keyword or clear your filters.';
     }
-    const cf2 = $('#clearFilters'); if (cf2) cf2.hidden = !(category !== 'All' || device !== 'All' || showSaved);
     $('#savedCount').textContent = saved.size;
     return;
   }
 
   $('#emptyState').hidden = true;
-    const cf = $('#clearFilters'); if (cf) cf.hidden = !(category !== 'All' || device !== 'All' || showSaved);
 
   const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect fill='%232a2a2a' width='600' height='400'/%3E%3Ctext fill='%23666' font-family='sans-serif' font-size='18' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage unavailable%3C/text%3E%3C/svg%3E";
 
   list.forEach((w, i) => {
     const card = document.createElement('article');
     card.className = 'wall-card';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `View ${esc(w.title)}`);
     const imgSrc = getImageUrl(w, w.device === 'Mobile' ? 700 : 1100);
     card.innerHTML = `
       <img src="${imgSrc}" alt="${esc(w.title)}" loading="lazy"
@@ -246,6 +248,12 @@ function render() {
       if (e.target.closest('.save-card')) toggleSave(w.id);
       else openWall(w);
     });
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openWall(w);
+      }
+    });
     gallery.appendChild(card);
   });
 
@@ -255,7 +263,13 @@ function render() {
 
 function toggleSave(id) {
   saved.has(id) ? saved.delete(id) : saved.add(id);
-  localStorage.setItem('devwalls-saved', JSON.stringify([...saved]));
+  try {
+    localStorage.setItem('devwalls-saved', JSON.stringify([...saved]));
+  } catch (e) {
+    toast('Storage full — remove some saved walls');
+    saved.has(id) ? saved.delete(id) : saved.add(id);
+    return;
+  }
   render();
   if (current?.id === id) $('#dialogSave').textContent = saved.has(id) ? '♥' : '♡';
   toast(saved.has(id) ? 'Saved to your collection' : 'Removed from saved');
@@ -265,8 +279,6 @@ function resetAndLoad() {
   wallpapers = [];
   page = 1;
   totalPages = 1;
-  gallery.innerHTML = '';
-  render();
   loadPage(false);
 }
 
@@ -343,7 +355,6 @@ $('#savedButton').addEventListener('click', () => {
   toast(showSaved ? 'Showing your saved walls' : 'Showing all walls');
 });
 
-const cfBtn = $('#clearFilters'); if (cfBtn) cfBtn.onclick = clearAll;
 $('#emptyClear').onclick = clearAll;
 
 $('#loadMore').addEventListener('click', () => {
@@ -423,17 +434,20 @@ $('#downloadButton').addEventListener('click', async () => {
 
 $('#themeButton').addEventListener('click', () => {
   document.body.classList.toggle('dark');
-  localStorage.setItem('devwalls-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+  const isDark = document.body.classList.contains('dark');
+  localStorage.setItem('devwalls-theme', isDark ? 'dark' : 'light');
+  $('#themeButton').setAttribute('aria-pressed', isDark);
 });
-if (localStorage.getItem('devwalls-theme') === 'dark') document.body.classList.add('dark');
+if (localStorage.getItem('devwalls-theme') === 'dark') {
+  document.body.classList.add('dark');
+  $('#themeButton').setAttribute('aria-pressed', 'true');
+}
 
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault();
     $('#searchInput').focus();
   }
-  if (e.key === 'Escape' && $('#wallpaperDialog').open)
-    $('#wallpaperDialog').close();
 });
 
 let toastTimer;
@@ -444,5 +458,22 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
+
+document.querySelectorAll('kbd').forEach(k => k.textContent = isMac ? '⌘ K' : 'Ctrl+K');
+
+$('#wallpaperDialog').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const dialog = $('#wallpaperDialog');
+  const focusable = dialog.querySelectorAll('button, select, a[href]');
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 loadPage(false);
