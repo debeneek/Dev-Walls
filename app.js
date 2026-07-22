@@ -20,12 +20,7 @@ const gallery = $('#gallery');
 
 const categoryQueries = {
   Nature: 'nature landscape',
-  Space: 'space galaxy stars',
   Minimal: 'minimal clean simple',
-  Abstract: 'abstract art',
-  Architecture: 'architecture building',
-  Cars: 'car automotive',
-  Anime: 'anime japanese',
   Dark: 'dark moody amoled'
 };
 
@@ -63,14 +58,9 @@ function guessCategory(p) {
   const desc = (p.alt_description || p.description || '').toLowerCase();
   const topic = (p.tags || []).map(t => (t.title || '').toLowerCase()).join(' ');
   const all = desc + ' ' + topic;
-  if (/space|galaxy|star|planet|moon|nebula|aurora/.test(all)) return 'Space';
-  if (/mountain|forest|ocean|sea|lake|river|nature|tree|flower|sunset|sunrise|sky|cloud/.test(all)) return 'Nature';
-  if (/building|architecture|city|tower|skyline|street|urban/.test(all)) return 'Architecture';
-  if (/car|vehicle|road|motor|drive/.test(all)) return 'Cars';
-  if (/abstract|pattern|gradient|geometric|texture/.test(all)) return 'Abstract';
+  if (/mountain|forest|ocean|sea|lake|river|nature|tree|flower|sunset|sunrise|sky|cloud|space|galaxy|star|aurora/.test(all)) return 'Nature';
   if (/minimal|clean|simple|white|solid/.test(all)) return 'Minimal';
   if (/dark|black|moody|night|shadow/.test(all)) return 'Dark';
-  if (/anime|manga|japanese|kawaii/.test(all)) return 'Anime';
   return 'Nature';
 }
 
