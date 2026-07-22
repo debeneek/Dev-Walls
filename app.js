@@ -18,6 +18,12 @@ const saved = new Set(JSON.parse(localStorage.getItem('devwalls-saved') || '[]')
 const $ = s => document.querySelector(s);
 const gallery = $('#gallery');
 
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
 const categoryQueries = {
   Nature: 'nature landscape',
   Minimal: 'minimal clean simple',
@@ -74,22 +80,27 @@ async function loadPersonal() {
     if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
     const files = await res.json();
     const images = files.filter(f => /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(f.name));
-    personalWalls = images.map(f => ({
-      id: f.sha,
-      title: f.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
-      category: 'Personal',
-      tags: ['personal', 'curated'],
-      device: 'Desktop',
-      size: 'Original',
-      w: 1920,
-      h: 1080,
-      popularity: 60,
-      photo: f.download_url,
-      fullUrl: f.download_url,
-      user: 'debeneek',
-      unsplashId: null,
-      unsplashLink: null
-    }));
+    personalWalls = images.map(f => {
+      const baseName = f.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
+      const isMobile = /mobile|portrait|phone|\(\d+\)\.png$/i.test(f.name) && /\.png$/i.test(f.name);
+      return {
+        id: f.sha,
+        title: baseName,
+        category: 'Personal',
+        tags: ['personal', 'curated'],
+        device: isMobile ? 'Mobile' : 'Desktop',
+        size: 'Original',
+        w: 1920,
+        h: 1080,
+        popularity: 60,
+        photo: f.download_url,
+        fullUrl: f.download_url,
+        user: 'debeneek',
+        unsplashId: null,
+        unsplashLink: null,
+        isPersonal: true
+      };
+    });
     personalLoaded = true;
   } catch (err) {
     console.error('Failed to load personal wallpapers:', err);
@@ -107,7 +118,9 @@ function getImageUrl(wall, width = 900) {
 
 async function loadPage(append = false) {
   if (category === 'Personal') {
+    showLoadState(true);
     await loadPersonal();
+    showLoadState(false);
     render();
     return;
   }
@@ -222,10 +235,10 @@ function render() {
     card.className = 'wall-card';
     const imgSrc = getImageUrl(w, w.device === 'Mobile' ? 700 : 1100);
     card.innerHTML = `
-      <img src="${imgSrc}" alt="${w.title}" loading="lazy"
+      <img src="${imgSrc}" alt="${esc(w.title)}" loading="lazy"
         onerror="this.onerror=null;this.src='${fallbackSvg}'">
       <div class="card-shade"></div>
-      <button class="save-card ${saved.has(w.id) ? 'saved' : ''}" aria-label="Save ${w.title}">
+      <button class="save-card ${saved.has(w.id) ? 'saved' : ''}" aria-label="Save ${esc(w.title)}">
         ${saved.has(w.id) ? '♥' : '♡'}
       </button>
       <span class="resolution-badge">${w.w >= 7000 ? '8K' : w.w >= 3800 ? '4K' : 'HD'}</span>`;
@@ -358,15 +371,19 @@ function openWall(w) {
   $('#dialogTitle').textContent = w.title;
   $('#dialogMeta').textContent = `Original: ${w.size} · By ${w.user}`;
   $('#dialogSource').href = w.unsplashLink || '#';
-  $('#dialogSource').textContent = w.unsplashLink ? 'View original on Unsplash ↗' : 'Your personal wallpaper';
+  $('#dialogSource').textContent = w.isPersonal ? 'Your personal wallpaper' : 'View original on Unsplash ↗';
   $('#dialogSave').textContent = saved.has(w.id) ? '♥' : '♡';
 
-  const options = w.device === 'Mobile'
-    ? [[1080, 1920, 'Full HD Mobile'], [1440, 2560, 'QHD Mobile'], [2160, 3840, '4K Mobile']]
-    : [[1920, 1080, 'Full HD'], [2560, 1440, 'QHD'], [3840, 2160, '4K UHD'], [w.w, w.h, 'Original']];
-  $('#resolutionSelect').innerHTML = options.map(([x, y, n]) =>
-    `<option value="${x}x${y}">${n} — ${x} × ${y}</option>`
-  ).join('');
+  if (w.isPersonal) {
+    $('#resolutionSelect').innerHTML = `<option value="${w.w}x${w.h}">Original — ${w.w} × ${w.h}</option>`;
+  } else {
+    const options = w.device === 'Mobile'
+      ? [[1080, 1920, 'Full HD Mobile'], [1440, 2560, 'QHD Mobile'], [2160, 3840, '4K Mobile']]
+      : [[1920, 1080, 'Full HD'], [2560, 1440, 'QHD'], [3840, 2160, '4K UHD'], [w.w, w.h, 'Original']];
+    $('#resolutionSelect').innerHTML = options.map(([x, y, n]) =>
+      `<option value="${x}x${y}">${n} — ${x} × ${y}</option>`
+    ).join('');
+  }
   $('#wallpaperDialog').showModal();
 }
 
@@ -378,9 +395,14 @@ $('#dialogSave').onclick = () => toggleSave(current.id);
 
 $('#downloadButton').addEventListener('click', async () => {
   const [w, h] = $('#resolutionSelect').value.split('x');
-  const baseUrl = current.fullUrl || current.photo;
-  const separator = baseUrl.includes('?') ? '&' : '?';
-  const url = `${baseUrl}${separator}w=${w}&h=${h}&q=95&fm=jpg`;
+  let url;
+  if (current.isPersonal) {
+    url = current.fullUrl || current.photo;
+  } else {
+    const baseUrl = current.fullUrl || current.photo;
+    const separator = baseUrl.includes('?') ? '&' : '?';
+    url = `${baseUrl}${separator}w=${w}&h=${h}&q=95&fm=jpg`;
+  }
   try {
     toast('Preparing download...');
     const res = await fetch(url);
@@ -388,7 +410,8 @@ $('#downloadButton').addEventListener('click', async () => {
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = blobUrl;
-    a.download = `dev-walls-${current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${w}x${h}.jpg`;
+    const slug = current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    a.download = `dev-walls-${slug}-${w}x${h}.jpg`;
     a.click();
     URL.revokeObjectURL(blobUrl);
     toast('Download started');
