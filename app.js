@@ -217,13 +217,13 @@ function render() {
       $('#emptyState').querySelector('h3').textContent = 'No walls found';
       $('#emptyState').querySelector('p').textContent = 'Try another keyword or clear your filters.';
     }
-    $('#clearFilters')?.hidden = !(category !== 'All' || device !== 'All' || showSaved);
+    const cf2 = $('#clearFilters'); if (cf2) cf2.hidden = !(category !== 'All' || device !== 'All' || showSaved);
     $('#savedCount').textContent = saved.size;
     return;
   }
 
   $('#emptyState').hidden = true;
-  $('#clearFilters')?.hidden = !(category !== 'All' || device !== 'All' || showSaved);
+    const cf = $('#clearFilters'); if (cf) cf.hidden = !(category !== 'All' || device !== 'All' || showSaved);
 
   const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect fill='%232a2a2a' width='600' height='400'/%3E%3Ctext fill='%23666' font-family='sans-serif' font-size='18' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage unavailable%3C/text%3E%3C/svg%3E";
 
@@ -272,8 +272,6 @@ function resetAndLoad() {
   render();
   loadPage(false);
 }
-
-loadPage(false);
 
 function clearAll() {
   category = 'All';
@@ -348,7 +346,7 @@ $('#savedButton').addEventListener('click', () => {
   toast(showSaved ? 'Showing your saved walls' : 'Showing all walls');
 });
 
-$('#clearFilters')?.onclick = clearAll;
+const cfBtn = $('#clearFilters'); if (cfBtn) cfBtn.onclick = clearAll;
 $('#emptyClear').onclick = clearAll;
 
 $('#loadMore').addEventListener('click', () => {
