@@ -17,11 +17,6 @@
       <span class="brand-mark"><i></i><i></i><i></i></span>
       <span>Dev-Walls</span>
     </a>
-    <nav class="nav-links" aria-label="Primary navigation">
-      <a class="active" href="#discover">Discover</a>
-      <a href="#categories">Categories</a>
-      <a href="#collections">Collections</a>
-    </nav>
     <div class="header-actions">
       <button class="icon-button" id="themeButton" aria-label="Toggle theme" title="Toggle theme">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5-.04-1-.12-1.46A7 7 0 0 1 13.46 3.1 9 9 0 0 0 12 3Z"/></svg>
@@ -30,7 +25,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-3.8L6 21V4.8Z"/></svg>
         <span>Saved</span><b id="savedCount">0</b>
       </button>
-      <button class="menu-button" id="menuButton" aria-label="Open menu">☰</button>
     </div>
   </header>
 
@@ -59,19 +53,16 @@
       <button class="category" data-category="Cars">Cars</button>
       <button class="category" data-category="Anime">Anime</button>
       <button class="category" data-category="Dark">Dark</button>
+      <button class="category" data-category="Personal"><span>★</span> Personal</button>
     </section>
 
     <section class="gallery-section" id="collections">
-      <div class="section-heading">
-        <div><span class="kicker">Freshly curated</span><h2>Featured walls</h2></div>
-        <div class="gallery-tools">
-          <div class="segmented" aria-label="Device filter">
-            <button class="active" data-device="All">All</button><button data-device="Desktop">Desktop</button><button data-device="Mobile">Mobile</button>
-          </div>
-          <label class="sort-label">Sort <select id="sortSelect"><option value="popular">Popular</option><option value="newest">Newest</option><option value="resolution">Resolution</option></select></label>
+      <div class="gallery-tools">
+        <div class="segmented" aria-label="Device filter">
+          <button class="active" data-device="All">All</button><button data-device="Desktop">Desktop</button><button data-device="Mobile">Mobile</button>
         </div>
+        <label class="sort-label">Sort <select id="sortSelect"><option value="popular">Popular</option><option value="newest">Newest</option><option value="resolution">Resolution</option></select></label>
       </div>
-      <div class="result-line"><span id="resultText">12 exceptional wallpapers</span><button id="clearFilters" hidden>Clear filters</button></div>
       <div class="gallery" id="gallery" aria-live="polite"></div>
       <div class="empty-state" id="emptyState" hidden><span>◌</span><h3>No walls found</h3><p>Try another keyword or clear your filters.</p><button id="emptyClear">Show everything</button></div>
       <button class="load-more" id="loadMore"><span>Explore more walls</span> <i>↓</i></button>
@@ -99,7 +90,7 @@
       <p id="dialogMeta"></p>
       <label>Choose your resolution<select id="resolutionSelect"></select></label>
       <div class="dialog-actions"><button class="download-primary" id="downloadButton">Download wallpaper <span>↓</span></button><button class="save-large" id="dialogSave">♡</button></div>
-      <p class="source-note">Free for personal and commercial use. Attribution appreciated.</p>
+      <p class="source-note">Provided under the Unsplash License · <a id="dialogSource" href="https://unsplash.com" target="_blank" rel="noreferrer">View original on Unsplash ↗</a></p>
     </div>
   </dialog>
   <div class="toast" id="toast" role="status"></div>

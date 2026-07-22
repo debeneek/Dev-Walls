@@ -1,52 +1,443 @@
-const wallpapers = [
-  {id:1,title:'Solitary Peak',category:'Nature',tags:['mountains','dark','snow'],device:'Desktop',size:'6144 × 4096',w:6144,h:4096,popularity:98,photo:'photo-1500530855697-b586d89ba3ee'},
-  {id:2,title:'Neon Drift',category:'Abstract',tags:['neon','amoled','purple'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:94,photo:'photo-1519608487953-e999c86e7455'},
-  {id:3,title:'Dune Silence',category:'Minimal',tags:['desert','sand','minimal'],device:'Desktop',size:'6000 × 4000',w:6000,h:4000,popularity:91,photo:'photo-1509316785289-025f5b846b35'},
-  {id:4,title:'Midnight City',category:'Architecture',tags:['city','night','dark'],device:'Desktop',size:'5472 × 3648',w:5472,h:3648,popularity:96,photo:'photo-1519608487953-e999c86e7455'},
-  {id:5,title:'Emerald Current',category:'Nature',tags:['ocean','waves','green'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:89,photo:'photo-1469474968028-56623f02e42e'},
-  {id:6,title:'Lunar Bloom',category:'Space',tags:['moon','space','night'],device:'Desktop',size:'7680 × 4320',w:7680,h:4320,popularity:99,photo:'photo-1444703686981-a3abbc4d4fe3'},
-  {id:7,title:'Concrete Rhythm',category:'Architecture',tags:['brutalism','building','minimal'],device:'Desktop',size:'6000 × 4000',w:6000,h:4000,popularity:84,photo:'photo-1487958449943-2429e8be8625'},
-  {id:8,title:'Cherry After Dark',category:'Anime',tags:['japan','cherry','pink'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:95,photo:'photo-1528360983277-13d401cdc186'},
-  {id:9,title:'Velocity',category:'Cars',tags:['car','road','black'],device:'Desktop',size:'6016 × 4016',w:6016,h:4016,popularity:88,photo:'photo-1503376780353-7e6692767b70'},
-  {id:10,title:'Northern Light',category:'Nature',tags:['aurora','mountains','green'],device:'Desktop',size:'8192 × 5464',w:8192,h:5464,popularity:100,photo:'photo-1483347756197-71ef80e95f73'},
-  {id:11,title:'Carbon Waves',category:'Dark',tags:['amoled','black','abstract'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:92,photo:'photo-1518709268805-4e9042af9f23'},
-  {id:12,title:'Quiet Geometry',category:'Minimal',tags:['white','architecture','clean'],device:'Desktop',size:'6000 × 4000',w:6000,h:4000,popularity:83,photo:'photo-1497366754035-f200968a6e72'}
-];
-const extra = [
-  {id:13,title:'Blue Hour',category:'Nature',tags:['lake','blue','mountains'],device:'Desktop',size:'6000 × 4000',w:6000,h:4000,popularity:90,photo:'photo-1500534314209-a25ddb2bd429'},
-  {id:14,title:'Orbit',category:'Space',tags:['planet','stars','dark'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:87,photo:'photo-1451187580459-43490279c0fa'},
-  {id:15,title:'Tokyo Rain',category:'Architecture',tags:['japan','city','neon'],device:'Desktop',size:'6000 × 4000',w:6000,h:4000,popularity:97,photo:'photo-1514565131-fce0801e5785'},
-  {id:16,title:'Soft Forms',category:'Abstract',tags:['pastel','minimal','shapes'],device:'Mobile',size:'4000 × 6000',w:4000,h:6000,popularity:82,photo:'photo-1550859492-d5da9d8e45f3'}
-];
-let visibleWalls=[...wallpapers], category='All', device='All', query='', showSaved=false, current=null;
-let saved=new Set(JSON.parse(localStorage.getItem('devwalls-saved')||'[]'));
-const $=s=>document.querySelector(s), gallery=$('#gallery');
-const imageUrl=(wall,width=900)=>`https://images.unsplash.com/${wall.photo}?auto=format&fit=crop&w=${width}&q=88`;
-function filtered(){
-  let list=visibleWalls.filter(w=>(category==='All'||w.category===category)&&(device==='All'||w.device===device)&&(!query||[w.title,w.category,...w.tags].join(' ').toLowerCase().includes(query.toLowerCase()))&&(!showSaved||saved.has(w.id)));
-  const sort=$('#sortSelect').value; return list.sort((a,b)=>sort==='resolution'?b.w*b.h-a.w*a.h:sort==='newest'?b.id-a.id:b.popularity-a.popularity);
+const ACCESS_KEY = 'x4GODudnZoLMo5d4i9EbiAB0lkjL7SXrUcneU7Diba8';
+const PER_PAGE = 12;
+
+let wallpapers = [];
+let personalWalls = [];
+let personalLoaded = false;
+let page = 1;
+let totalPages = 1;
+let isLoading = false;
+let category = 'All';
+let device = 'All';
+let query = '';
+let showSaved = false;
+let current = null;
+let searchDebounce = null;
+
+const saved = new Set(JSON.parse(localStorage.getItem('devwalls-saved') || '[]'));
+const $ = s => document.querySelector(s);
+const gallery = $('#gallery');
+
+const categoryQueries = {
+  Nature: 'nature landscape',
+  Space: 'space galaxy stars',
+  Minimal: 'minimal clean simple',
+  Abstract: 'abstract art',
+  Architecture: 'architecture building',
+  Cars: 'car automotive',
+  Anime: 'anime japanese',
+  Dark: 'dark moody amoled'
+};
+
+async function fetchFromAPI(endpoint, params = {}) {
+  const url = new URL(`https://api.unsplash.com${endpoint}`);
+  url.searchParams.set('client_id', ACCESS_KEY);
+  url.searchParams.set('per_page', PER_PAGE);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Unsplash API error: ${res.status}`);
+  return res.json();
 }
-function render(){
-  const list=filtered(); gallery.innerHTML='';
-  list.forEach((w,i)=>{const card=document.createElement('article');card.className=`wall-card ${w.device==='Mobile'?'tall':(i%7===5?'wide':'')}`;card.innerHTML=`<img src="${imageUrl(w,w.device==='Mobile'?700:1100)}" alt="${w.title} ${w.category.toLowerCase()} wallpaper" loading="lazy"><div class="card-shade"></div><button class="save-card ${saved.has(w.id)?'saved':''}" aria-label="Save ${w.title}">${saved.has(w.id)?'♥':'♡'}</button><div class="card-info"><div><h3>${w.title}</h3><p>${w.category} · ${w.device}</p></div><span class="resolution-badge">${w.w>=7000?'8K':'4K'}</span></div>`;card.addEventListener('click',e=>{if(e.target.closest('.save-card'))toggleSave(w.id);else openWall(w)});gallery.appendChild(card)});
-  $('#resultText').textContent=`${list.length} exceptional wallpaper${list.length===1?'':'s'}`;$('#emptyState').hidden=!!list.length;$('#clearFilters').hidden=category==='All'&&device==='All'&&!query&&!showSaved;$('#savedCount').textContent=saved.size;
+
+function normalizePhoto(p) {
+  const isPortrait = p.width < p.height;
+  return {
+    id: p.id,
+    title: p.alt_description || p.description || 'Untitled',
+    category: guessCategory(p),
+    tags: (p.tags || []).slice(0, 4).map(t => t.title || t.type),
+    device: isPortrait ? 'Mobile' : 'Desktop',
+    size: `${p.width} × ${p.height}`,
+    w: p.width,
+    h: p.height,
+    popularity: Math.floor(Math.random() * 30) + 70,
+    photo: p.urls.regular,
+    fullUrl: p.urls.full,
+    user: p.user?.name || 'Unknown',
+    unsplashId: p.id,
+    unsplashLink: p.links?.html || '#'
+  };
 }
-function toggleSave(id){saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem('devwalls-saved',JSON.stringify([...saved]));render();if(current?.id===id)$('#dialogSave').textContent=saved.has(id)?'♥':'♡';toast(saved.has(id)?'Saved to your collection':'Removed from saved')}
-function setFilters(resetSaved=true){if(resetSaved)showSaved=false;render()}
-document.querySelectorAll('.category').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.category').forEach(x=>x.classList.remove('active'));b.classList.add('active');category=b.dataset.category;setFilters();$('#collections').scrollIntoView({behavior:'smooth'})}));
-document.querySelectorAll('[data-device]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-device]').forEach(x=>x.classList.remove('active'));b.classList.add('active');device=b.dataset.device;setFilters()}));
-$('#searchForm').addEventListener('submit',e=>{e.preventDefault();query=$('#searchInput').value.trim();setFilters();$('#collections').scrollIntoView({behavior:'smooth'})});
-$('#searchInput').addEventListener('input',e=>{query=e.target.value.trim();setFilters()});
-document.querySelectorAll('[data-query]').forEach(b=>b.addEventListener('click',()=>{$('#searchInput').value=b.dataset.query;query=b.dataset.query;setFilters();$('#collections').scrollIntoView({behavior:'smooth'})}));
-$('#sortSelect').addEventListener('change',render);
-$('#savedButton').addEventListener('click',()=>{showSaved=!showSaved;query='';$('#searchInput').value='';render();$('#collections').scrollIntoView({behavior:'smooth'});toast(showSaved?'Showing your saved walls':'Showing all walls')});
-function clearAll(){category='All';device='All';query='';showSaved=false;$('#searchInput').value='';document.querySelectorAll('.category').forEach(b=>b.classList.toggle('active',b.dataset.category==='All'));document.querySelectorAll('[data-device]').forEach(b=>b.classList.toggle('active',b.dataset.device==='All'));render()}
-$('#clearFilters').onclick=clearAll;$('#emptyClear').onclick=clearAll;
-$('#loadMore').addEventListener('click',()=>{if(extra.every(x=>visibleWalls.some(w=>w.id===x.id))){toast('You reached the end of today’s collection');return}visibleWalls.push(...extra);render();toast('4 fresh walls added')});
-function openWall(w){current=w;$('#dialogImage').src=imageUrl(w,1600);$('#dialogImage').alt=w.title;$('#dialogCategory').textContent=`${w.category} · ${w.device}`;$('#dialogTitle').textContent=w.title;$('#dialogMeta').textContent=`Original: ${w.size} · Ultra-high resolution`;$('#dialogSave').textContent=saved.has(w.id)?'♥':'♡';const options=w.device==='Mobile'?[[1080,1920,'Full HD Mobile'],[1440,2560,'QHD Mobile'],[2160,3840,'4K Mobile']]:[[1920,1080,'Full HD'],[2560,1440,'QHD'],[3840,2160,'4K UHD'],[w.w,w.h,'Original']];$('#resolutionSelect').innerHTML=options.map(([x,y,n])=>`<option value="${x}x${y}">${n} — ${x} × ${y}</option>`).join('');$('#wallpaperDialog').showModal()}
-$('#dialogClose').onclick=()=>$('#wallpaperDialog').close();$('#wallpaperDialog').addEventListener('click',e=>{if(e.target===$('#wallpaperDialog'))$('#wallpaperDialog').close()});$('#dialogSave').onclick=()=>toggleSave(current.id);
-$('#downloadButton').addEventListener('click',()=>{const [w,h]=$('#resolutionSelect').value.split('x');const url=`https://images.unsplash.com/${current.photo}?auto=format&fit=crop&w=${w}&h=${h}&q=95&fm=jpg`;const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noreferrer';a.download=`dev-walls-${current.title.toLowerCase().replaceAll(' ','-')}-${w}x${h}.jpg`;a.click();toast('Your high-resolution wall is opening')});
-$('#themeButton').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('devwalls-theme',document.body.classList.contains('dark')?'dark':'light')});if(localStorage.getItem('devwalls-theme')==='dark')document.body.classList.add('dark');
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();$('#searchInput').focus()}if(e.key==='Escape'&&$('#wallpaperDialog').open)$('#wallpaperDialog').close()});
-let toastTimer;function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200)}
-render();
+
+function guessCategory(p) {
+  const desc = (p.alt_description || p.description || '').toLowerCase();
+  const topic = (p.tags || []).map(t => (t.title || '').toLowerCase()).join(' ');
+  const all = desc + ' ' + topic;
+  if (/space|galaxy|star|planet|moon|nebula|aurora/.test(all)) return 'Space';
+  if (/mountain|forest|ocean|sea|lake|river|nature|tree|flower|sunset|sunrise|sky|cloud/.test(all)) return 'Nature';
+  if (/building|architecture|city|tower|skyline|street|urban/.test(all)) return 'Architecture';
+  if (/car|vehicle|road|motor|drive/.test(all)) return 'Cars';
+  if (/abstract|pattern|gradient|geometric|texture/.test(all)) return 'Abstract';
+  if (/minimal|clean|simple|white|solid/.test(all)) return 'Minimal';
+  if (/dark|black|moody|night|shadow/.test(all)) return 'Dark';
+  if (/anime|manga|japanese|kawaii/.test(all)) return 'Anime';
+  return 'Nature';
+}
+
+const REPO_OWNER = 'debeneek';
+const REPO_NAME = 'Dev-Walls';
+
+async function loadPersonal() {
+  if (personalLoaded) return;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/personal`);
+    if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
+    const files = await res.json();
+    const images = files.filter(f => /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(f.name));
+    personalWalls = images.map(f => ({
+      id: f.sha,
+      title: f.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
+      category: 'Personal',
+      tags: ['personal', 'curated'],
+      device: 'Desktop',
+      size: 'Original',
+      w: 1920,
+      h: 1080,
+      popularity: 60,
+      photo: f.download_url,
+      fullUrl: f.download_url,
+      user: 'debeneek',
+      unsplashId: null,
+      unsplashLink: null
+    }));
+    personalLoaded = true;
+  } catch (err) {
+    console.error('Failed to load personal wallpapers:', err);
+    toast('Could not load personal collection');
+  }
+}
+
+function getImageUrl(wall, width = 900) {
+  if (wall.photo && wall.photo.includes('unsplash.com')) {
+    const base = wall.photo.split('?')[0];
+    return `${base}?auto=format&fit=crop&w=${width}&q=88`;
+  }
+  return wall.photo;
+}
+
+async function loadPage(append = false) {
+  if (category === 'Personal') {
+    await loadPersonal();
+    render();
+    return;
+  }
+  if (isLoading || page > totalPages || $('#wallpaperDialog').open) return;
+  isLoading = true;
+  showLoadState(true);
+
+  try {
+    let data;
+    if (query) {
+      data = await fetchFromAPI('/search/photos', {
+        query,
+        page,
+        order_by: 'relevant'
+      });
+      totalPages = data.total_pages;
+      const normalized = data.results.map(normalizePhoto);
+      if (append) {
+        wallpapers.push(...normalized);
+      } else {
+        wallpapers = normalized;
+      }
+    } else if (category !== 'All') {
+      const q = categoryQueries[category] || category.toLowerCase();
+      data = await fetchFromAPI('/search/photos', {
+        query: q,
+        page,
+        order_by: 'latest'
+      });
+      totalPages = data.total_pages;
+      const normalized = data.results.map(normalizePhoto);
+      if (append) {
+        wallpapers.push(...normalized);
+      } else {
+        wallpapers = normalized;
+      }
+    } else {
+      data = await fetchFromAPI('/photos', {
+        page,
+        order_by: 'popular'
+      });
+      totalPages = 999;
+      const normalized = data.map(normalizePhoto);
+      if (append) {
+        wallpapers.push(...normalized);
+      } else {
+        wallpapers = normalized;
+      }
+    }
+    page++;
+  } catch (err) {
+    console.error('Failed to fetch wallpapers:', err);
+    toast('Failed to load wallpapers. Check your connection.');
+  } finally {
+    isLoading = false;
+    showLoadState(false);
+    render();
+  }
+}
+
+function showLoadState(loading) {
+  const btn = $('#loadMore');
+  if (loading) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loading-spinner"></span> Loading...';
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = '<span>Explore more walls</span> <i>↓</i>';
+  }
+}
+
+function filtered() {
+  let source = category === 'Personal' ? personalWalls : wallpapers;
+  let list = source.filter(w =>
+    (category === 'Personal' || category === 'All' || w.category === category) &&
+    (device === 'All' || w.device === device) &&
+    (!showSaved || saved.has(w.id))
+  );
+  const sort = $('#sortSelect').value;
+  return list.sort((a, b) =>
+    sort === 'resolution' ? b.w * b.h - a.w * a.h :
+    sort === 'newest' ? 0 :
+    b.popularity - a.popularity
+  );
+}
+
+function render() {
+  const list = filtered();
+  gallery.innerHTML = '';
+
+  if (list.length === 0 && !isLoading) {
+    $('#emptyState').hidden = false;
+    if (category === 'Personal') {
+      $('#emptyState').querySelector('h3').textContent = 'No personal wallpapers yet';
+      $('#emptyState').querySelector('p').textContent = 'Wallpapers will appear here once added to the repository.';
+    } else {
+      $('#emptyState').querySelector('h3').textContent = 'No walls found';
+      $('#emptyState').querySelector('p').textContent = 'Try another keyword or clear your filters.';
+    }
+    $('#clearFilters')?.hidden = !(category !== 'All' || device !== 'All' || showSaved);
+    $('#savedCount').textContent = saved.size;
+    return;
+  }
+
+  $('#emptyState').hidden = true;
+  $('#clearFilters')?.hidden = !(category !== 'All' || device !== 'All' || showSaved);
+
+  const fallbackSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Crect fill='%232a2a2a' width='600' height='400'/%3E%3Ctext fill='%23666' font-family='sans-serif' font-size='18' x='50%25' y='50%25' text-anchor='middle' dy='.3em'%3EImage unavailable%3C/text%3E%3C/svg%3E";
+
+  list.forEach((w, i) => {
+    const card = document.createElement('article');
+    card.className = 'wall-card';
+    const imgSrc = getImageUrl(w, w.device === 'Mobile' ? 700 : 1100);
+    card.innerHTML = `
+      <img src="${imgSrc}" alt="${w.title}" loading="lazy"
+        onerror="this.onerror=null;this.src='${fallbackSvg}'">
+      <div class="card-shade"></div>
+      <button class="save-card ${saved.has(w.id) ? 'saved' : ''}" aria-label="Save ${w.title}">
+        ${saved.has(w.id) ? '♥' : '♡'}
+      </button>
+      <div class="card-info">
+        <div>
+          <h3>${w.title}</h3>
+          <p>${w.category} · ${w.device}</p>
+        </div>
+        <span class="resolution-badge">${w.w >= 7000 ? '8K' : w.w >= 3800 ? '4K' : 'HD'}</span>
+      </div>`;
+    card.addEventListener('click', e => {
+      if (e.target.closest('.save-card')) toggleSave(w.id);
+      else openWall(w);
+    });
+    gallery.appendChild(card);
+  });
+
+  $('#savedCount').textContent = saved.size;
+  $('#loadMore').hidden = category === 'Personal' || showSaved || page > totalPages;
+}
+
+function toggleSave(id) {
+  saved.has(id) ? saved.delete(id) : saved.add(id);
+  localStorage.setItem('devwalls-saved', JSON.stringify([...saved]));
+  render();
+  if (current?.id === id) $('#dialogSave').textContent = saved.has(id) ? '♥' : '♡';
+  toast(saved.has(id) ? 'Saved to your collection' : 'Removed from saved');
+}
+
+function resetAndLoad() {
+  wallpapers = [];
+  page = 1;
+  totalPages = 1;
+  gallery.innerHTML = '';
+  render();
+  loadPage(false);
+}
+
+loadPage(false);
+
+function clearAll() {
+  category = 'All';
+  device = 'All';
+  query = '';
+  showSaved = false;
+  $('#searchInput').value = '';
+  document.querySelectorAll('.category').forEach(b => b.classList.toggle('active', b.dataset.category === 'All'));
+  document.querySelectorAll('[data-device]').forEach(b => b.classList.toggle('active', b.dataset.device === 'All'));
+  resetAndLoad();
+}
+
+document.querySelectorAll('.category').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.category').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  category = b.dataset.category;
+  showSaved = false;
+  resetAndLoad();
+  $('#collections').scrollIntoView({ behavior: 'smooth' });
+}));
+
+document.querySelectorAll('[data-device]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-device]').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  device = b.dataset.device;
+  render();
+}));
+
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  query = $('#searchInput').value.trim();
+  showSaved = false;
+  resetAndLoad();
+  $('#collections').scrollIntoView({ behavior: 'smooth' });
+});
+
+$('#searchInput').addEventListener('input', e => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    query = e.target.value.trim();
+    if (query.length >= 2 || query.length === 0) {
+      showSaved = false;
+      resetAndLoad();
+    }
+  }, 500);
+});
+
+document.querySelectorAll('[data-query]').forEach(b => b.addEventListener('click', () => {
+  $('#searchInput').value = b.dataset.query;
+  query = b.dataset.query;
+  showSaved = false;
+  resetAndLoad();
+  $('#collections').scrollIntoView({ behavior: 'smooth' });
+}));
+
+$('#sortSelect').addEventListener('change', render);
+
+$('#savedButton').addEventListener('click', () => {
+  showSaved = !showSaved;
+  query = '';
+  $('#searchInput').value = '';
+  if (!showSaved) {
+    category = 'All';
+    device = 'All';
+    document.querySelectorAll('.category').forEach(b => b.classList.toggle('active', b.dataset.category === 'All'));
+    document.querySelectorAll('[data-device]').forEach(b => b.classList.toggle('active', b.dataset.device === 'All'));
+    resetAndLoad();
+  } else {
+    render();
+  }
+  $('#collections').scrollIntoView({ behavior: 'smooth' });
+  toast(showSaved ? 'Showing your saved walls' : 'Showing all walls');
+});
+
+$('#clearFilters')?.onclick = clearAll;
+$('#emptyClear').onclick = clearAll;
+
+$('#loadMore').addEventListener('click', () => {
+  if (page > totalPages) {
+    toast("You've seen it all! Try a different search.");
+    return;
+  }
+  loadPage(true);
+});
+
+const scrollObserver = new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting && !isLoading && !showSaved && page <= totalPages && !$('#wallpaperDialog').open) {
+    loadPage(true);
+  }
+}, { rootMargin: '400px' });
+
+scrollObserver.observe($('#loadMore'));
+
+function openWall(w) {
+  current = w;
+  const imgSrc = getImageUrl(w, 1600);
+  $('#dialogImage').src = imgSrc;
+  $('#dialogImage').alt = w.title;
+  $('#dialogCategory').textContent = `${w.category} · ${w.device}`;
+  $('#dialogTitle').textContent = w.title;
+  $('#dialogMeta').textContent = `Original: ${w.size} · By ${w.user}`;
+  $('#dialogSource').href = w.unsplashLink || '#';
+  $('#dialogSource').textContent = w.unsplashLink ? 'View original on Unsplash ↗' : 'Your personal wallpaper';
+  $('#dialogSave').textContent = saved.has(w.id) ? '♥' : '♡';
+
+  const options = w.device === 'Mobile'
+    ? [[1080, 1920, 'Full HD Mobile'], [1440, 2560, 'QHD Mobile'], [2160, 3840, '4K Mobile']]
+    : [[1920, 1080, 'Full HD'], [2560, 1440, 'QHD'], [3840, 2160, '4K UHD'], [w.w, w.h, 'Original']];
+  $('#resolutionSelect').innerHTML = options.map(([x, y, n]) =>
+    `<option value="${x}x${y}">${n} — ${x} × ${y}</option>`
+  ).join('');
+  $('#wallpaperDialog').showModal();
+}
+
+$('#dialogClose').onclick = () => $('#wallpaperDialog').close();
+$('#wallpaperDialog').addEventListener('click', e => {
+  if (e.target === $('#wallpaperDialog')) $('#wallpaperDialog').close();
+});
+$('#dialogSave').onclick = () => toggleSave(current.id);
+
+$('#downloadButton').addEventListener('click', async () => {
+  const [w, h] = $('#resolutionSelect').value.split('x');
+  const baseUrl = current.fullUrl || current.photo;
+  const separator = baseUrl.includes('?') ? '&' : '?';
+  const url = `${baseUrl}${separator}w=${w}&h=${h}&q=95&fm=jpg`;
+  try {
+    toast('Preparing download...');
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `dev-walls-${current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${w}x${h}.jpg`;
+    a.click();
+    URL.revokeObjectURL(blobUrl);
+    toast('Download started');
+  } catch (e) {
+    window.open(url, '_blank');
+    toast('Opened in new tab');
+  }
+});
+
+$('#themeButton').addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('devwalls-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+});
+if (localStorage.getItem('devwalls-theme') === 'dark') document.body.classList.add('dark');
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault();
+    $('#searchInput').focus();
+  }
+  if (e.key === 'Escape' && $('#wallpaperDialog').open)
+    $('#wallpaperDialog').close();
+});
+
+let toastTimer;
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+loadPage(false);
