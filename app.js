@@ -228,13 +228,7 @@ function render() {
       <button class="save-card ${saved.has(w.id) ? 'saved' : ''}" aria-label="Save ${w.title}">
         ${saved.has(w.id) ? '♥' : '♡'}
       </button>
-      <div class="card-info">
-        <div>
-          <h3>${w.title}</h3>
-          <p>${w.category} · ${w.device}</p>
-        </div>
-        <span class="resolution-badge">${w.w >= 7000 ? '8K' : w.w >= 3800 ? '4K' : 'HD'}</span>
-      </div>`;
+      <span class="resolution-badge">${w.w >= 7000 ? '8K' : w.w >= 3800 ? '4K' : 'HD'}</span>`;
     card.addEventListener('click', e => {
       if (e.target.closest('.save-card')) toggleSave(w.id);
       else openWall(w);
