@@ -26,9 +26,9 @@ function esc(s) {
 }
 
 const categoryQueries = {
-  Nature: 'nature landscape',
-  Minimal: 'minimal clean simple',
-  Dark: 'dark moody amoled'
+  Nature: '1499877',
+  Minimal: '1130917',
+  Dark: '1127828'
 };
 
 async function fetchFromAPI(endpoint, params = {}) {
@@ -145,14 +145,33 @@ async function loadPage(append = false) {
         wallpapers = normalized;
       }
     } else if (category !== 'All') {
-      const q = categoryQueries[category] || category.toLowerCase();
-      data = await fetchFromAPI('/search/photos', {
-        query: q,
-        page,
-        order_by: 'latest'
-      });
-      totalPages = data.total_pages;
-      const normalized = data.results.map(normalizePhoto);
+      const collectionId = categoryQueries[category];
+      if (collectionId) {
+        data = await fetchFromAPI(`/collections/${collectionId}/photos`, {
+          page
+        });
+        const photos = Array.isArray(data) ? data : [];
+        const normalized = photos.map(normalizePhoto);
+        if (append) {
+          wallpapers.push(...normalized);
+        } else {
+          wallpapers = normalized;
+        }
+        totalPages = normalized.length < PER_PAGE ? page : 50;
+      } else {
+        data = await fetchFromAPI('/search/photos', {
+          query: category.toLowerCase(),
+          page,
+          order_by: 'latest'
+        });
+        totalPages = data.total_pages;
+        const normalized = data.results.map(normalizePhoto);
+        if (append) {
+          wallpapers.push(...normalized);
+        } else {
+          wallpapers = normalized;
+        }
+      }
       if (append) {
         wallpapers.push(...normalized);
       } else {
